@@ -74,6 +74,9 @@ $config = [
                 'POST courses' => 'course/create',
                 'PUT courses/<id:\d+>' => 'course/update',
                 'DELETE courses/<id:\d+>' => 'course/delete',
+
+                //job section
+                ['class' => 'yii\rest\UrlRule', 'controller' => ['job']],
             ],
         ],
     ],
