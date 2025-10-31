@@ -19,48 +19,64 @@ class AuthController extends Controller
         return $behaviors;
     }
 
+    /**
+     * Registers a new user
+     */
     public function actionRegister()
-{
-    // read raw JSON from the request body
-    $rawBody = Yii::$app->request->getRawBody();
-    $data = json_decode($rawBody, true);
+    {
+        // Read raw JSON from the request body
+        $rawBody = Yii::$app->request->getRawBody();
+        $data = json_decode($rawBody, true);
 
-    if (!$data || !isset($data['username'], $data['password'])) {
-        return ['error' => 'Invalid JSON or missing username/password'];
+        if (!$data || !isset($data['username'], $data['password'])) {
+            return ['error' => 'Invalid JSON or missing username/password'];
+        }
+
+        $user = new User();
+        $user->username = $data['username'];
+        $user->password = $data['password']; // ✅ password will be hashed automatically in beforeSave()
+
+        if ($user->save()) {
+            return [
+                'status' => 'success',
+                'message' => 'User registered successfully',
+                'user' => [
+                    'id' => $user->id,
+                    'username' => $user->username,
+                ],
+            ];
+        }
+
+        return ['status' => 'error', 'errors' => $user->errors];
     }
 
-    $user = new User();
-    $user->username = $data['username'];
-    $user->setPassword($data['password']);
-
-    if ($user->save()) {
-        return ['message' => 'User registered successfully'];
-    }
-
-    return ['errors' => $user->errors];
-}
-
-
+    /**
+     * Logs in a user and returns a JWT token
+     */
     public function actionLogin()
-{
-    $rawBody = Yii::$app->request->getRawBody();
-    $data = json_decode($rawBody, true);
+    {
+        $rawBody = Yii::$app->request->getRawBody();
+        $data = json_decode($rawBody, true);
 
-    if (!$data || !isset($data['username'], $data['password'])) {
-        return ['error' => 'Invalid JSON or missing username/password'];
+        if (!$data || !isset($data['username'], $data['password'])) {
+            return ['error' => 'Invalid JSON or missing username/password'];
+        }
+
+        $user = User::findOne(['username' => $data['username']]);
+
+        if ($user && $user->validatePassword($data['password'])) {
+            $token = JwtHelper::encode([
+                'id' => $user->id,
+                'username' => $user->username,
+                'exp' => time() + 3600, // Token expires in 1 hour
+            ]);
+
+            return [
+                'status' => 'success',
+                'token' => $token,
+            ];
+        }
+
+        return ['status' => 'error', 'message' => 'Invalid username or password'];
     }
-
-    $user = User::findOne(['username' => $data['username']]);
-
-    if ($user && $user->validatePassword($data['password'])) {
-        $token = \app\components\JwtHelper::encode([
-            'id' => $user->id,
-            'username' => $user->username
-        ]);
-        return ['token' => $token];
-    }
-
-    return ['error' => 'Invalid username or password'];
-}
-
 }
